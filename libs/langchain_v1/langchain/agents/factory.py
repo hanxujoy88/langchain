@@ -1248,7 +1248,18 @@ def create_agent(
                     raise ValueError(msg)
 
             # Force tool use if we have structured output tools
-            tool_choice = "any" if structured_output_tools else request.tool_choice
+            # However, Anthropic's Extended Thinking doesn't support forced tool_choice
+            # See: https://platform.claude.com/docs/en/build-with-claude/extended-thinking
+            thinking_enabled = (
+                hasattr(request.model, "thinking") and request.model.thinking is not None
+            ) or "thinking" in request.model_settings
+            
+            if thinking_enabled:
+                # Don't force tool_choice when thinking is enabled - let the model decide
+                tool_choice = request.tool_choice
+            else:
+                tool_choice = "any" if structured_output_tools else request.tool_choice
+            
             return (
                 request.model.bind_tools(
                     final_tools, tool_choice=tool_choice, **request.model_settings
